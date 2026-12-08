@@ -453,6 +453,82 @@ test("comandos /criarlote, /ver, /resumo, /saude e /ativarseguranca funcionam po
   }
 });
 
+test("API /api/state e /api/health exigem Bearer token, retornam métricas e salvam config validada", async () => {
+  const kv = createMockKV();
+  const db = createMockDB();
+  const env = {
+    DESTINOS_KV: kv,
+    DB: db,
+    ADMIN_API_TOKEN: "studio-token-super-seguro"
+  };
+  const ctx = mockCtx();
+
+  // Sem token -> 401
+  const unauth = await worker.fetch(new Request("https://telelink-bot.ghostlab.cfd/api/state"), env, ctx);
+  assert.equal(unauth.status, 401);
+
+  // Preflight OPTIONS -> 204 com CORS
+  const opt = await worker.fetch(
+    new Request("https://telelink-bot.ghostlab.cfd/api/state", { method: "OPTIONS" }),
+    env,
+    ctx
+  );
+  assert.equal(opt.status, 204);
+  assert.equal(opt.headers.get("access-control-allow-origin"), "*");
+
+  // GET autenticado -> retorna config + stats + dailySeries
+  const getRes = await worker.fetch(
+    new Request("https://telelink-bot.ghostlab.cfd/api/state", {
+      headers: { authorization: "Bearer studio-token-super-seguro" }
+    }),
+    env,
+    ctx
+  );
+  assert.equal(getRes.status, 200);
+  const state = await getRes.json();
+  assert.equal(state.ok, true);
+  assert.equal(Object.keys(state.config.destinos).length, 30);
+  assert.equal(state.stats.dailySeries.length, 14);
+
+  // PUT com destino inválido -> 400
+  const badPut = await worker.fetch(
+    new Request("https://telelink-bot.ghostlab.cfd/api/state", {
+      method: "PUT",
+      headers: {
+        authorization: "Bearer studio-token-super-seguro",
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({ destinos: { teste: "https://evil.com/bot" }, grupos: {} })
+    }),
+    env,
+    ctx
+  );
+  assert.equal(badPut.status, 400);
+
+  // PUT válido com {nome} -> expande e persiste no KV
+  const goodPut = await worker.fetch(
+    new Request("https://telelink-bot.ghostlab.cfd/api/state", {
+      method: "PUT",
+      headers: {
+        authorization: "Bearer studio-token-super-seguro",
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({
+        destinos: { alpha: "https://t.me/Islandclub_bot?start={nome}" },
+        grupos: { Trans: ["alpha"] },
+        meta: { globalTemplate: "https://t.me/Islandclub_bot?start={nome}", folderTemplates: { Trans: "https://t.me/Islandclub_bot?start={nome}" } },
+        notifyChannel: false
+      })
+    }),
+    env,
+    ctx
+  );
+  assert.equal(goodPut.status, 200);
+  const saved = await getConfig(env);
+  assert.equal(saved.destinos.alpha, "https://t.me/Islandclub_bot?start=alpha");
+  assert.deepEqual(saved.grupos.Trans, ["alpha"]);
+});
+
 test("helpers auxiliares (rangeFor, formatDelta, splitMessage, resolveKeyCaseInsensitive, timingSafeEqual)", () => {
   assert.equal(formatDelta(120, 100), "▲ +20%");
   assert.equal(formatDelta(80, 100), "▼ -20%");

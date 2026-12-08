@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090b0f">
+  <title>Telelink Studio — Workflow &amp; Switchboard</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Desktop Window Chrome -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <img src="./icon.svg" alt="" class="brand-icon" width="26" height="26">
+          <div class="brand-text">
+            <span class="brand-name">TELELINK</span>
+            <span class="brand-tag">STUDIO</span>
+          </div>
+        </div>
+
+        <button id="btn-connection" class="conn-pill" type="button" title="Configurar conexão com Worker ou modo offline">
+          <span class="conn-dot" id="conn-dot"></span>
+          <span id="conn-label">Conectando…</span>
+        </button>
+      </div>
+
+      <nav class="view-tabs" role="tablist" aria-label="Modos de visualização">
+        <button class="view-tab active" data-view="canvas" role="tab" aria-selected="true" type="button">
+          <svg viewBox="0 0 18 18" class="tab-ic"><circle cx="3.5" cy="4.5" r="2"/><circle cx="3.5" cy="13.5" r="2"/><circle cx="14.5" cy="9" r="2"/><path d="M5.5 4.5C9 4.5 9 9 12.5 9M5.5 13.5C9 13.5 9 9 12.5 9"/></svg>
+          Workflow Canvas
+        </button>
+        <button class="view-tab" data-view="table" role="tab" aria-selected="false" type="button">
+          <svg viewBox="0 0 18 18" class="tab-ic"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg>
+          Tabela &amp; Lote
+        </button>
+        <button class="view-tab" data-view="telemetry" role="tab" aria-selected="false" type="button">
+          <svg viewBox="0 0 18 18" class="tab-ic"><path d="M2.5 14.5V9.5M7 14.5V5.5M11.5 14.5V8M15.5 14.5V3.5"/></svg>
+          Telemetria
+        </button>
+      </nav>
+
+      <div class="topbar-right">
+        <div class="mini-kpis" aria-label="Resumo rápido">
+          <div class="mini-kpi">
+            <span class="mini-kpi-lbl">LINKS</span>
+            <span class="mini-kpi-val" id="kpi-links">—</span>
+          </div>
+          <div class="mini-kpi">
+            <span class="mini-kpi-lbl">HOJE</span>
+            <span class="mini-kpi-val accent-lime" id="kpi-today">—</span>
+          </div>
+          <div class="mini-kpi">
+            <span class="mini-kpi-lbl">7D</span>
+            <span class="mini-kpi-val accent-cyan" id="kpi-7d">—</span>
+          </div>
+        </div>
+
+        <button id="btn-cmd" class="icon-btn" type="button" title="Busca rápida e comandos (Ctrl+K)">
+          <span class="kbd-hint">Ctrl K</span>
+        </button>
+
+        <div class="history-btns">
+          <button id="btn-undo" class="icon-btn" type="button" title="Desfazer (Ctrl+Z)" disabled>↶</button>
+          <button id="btn-redo" class="icon-btn" type="button" title="Refazer (Ctrl+Y)" disabled>↷</button>
+        </div>
+
+        <button id="btn-refresh" class="icon-btn" type="button" title="Recarregar dados ao vivo">↻</button>
+
+        <button id="btn-publish" class="publish-btn" type="button" title="Salvar e publicar na Cloudflare (Ctrl+S)">
+          <span class="pub-dot"></span>
+          <span id="publish-label">Sincronizado</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace Area -->
+    <div class="workspace">
+      <!-- VIEW 1: INFINITE WORKFLOW CANVAS -->
+      <section id="view-canvas" class="stage-view active">
+        <!-- Floating Left Dock -->
+        <aside class="canvas-dock">
+          <div class="dock-section">
+            <div class="dock-title">FILTRAR ROTA</div>
+            <div id="folder-filters" class="filter-pills"></div>
+          </div>
+
+          <div class="dock-section">
+            <div class="dock-title">ADICIONAR NÓ</div>
+            <div class="dock-actions">
+              <button id="act-new-profile" class="dock-btn accent-lime-btn" type="button">
+                <span>＋</span> Novo Perfil X
+              </button>
+              <button id="act-batch-profiles" class="dock-btn" type="button">
+                <span>▤</span> Criar em Lote
+              </button>
+              <button id="act-new-folder" class="dock-btn accent-amber-btn" type="button">
+                <span>◈</span> Nova Pasta Router
+              </button>
+              <button id="act-new-dest" class="dock-btn accent-cyan-btn" type="button">
+                <span>◎</span> Novo Destino TG
+              </button>
+            </div>
+          </div>
+
+          <div class="dock-section">
+            <div class="dock-title">AÇÕES RÁPIDAS</div>
+            <div class="dock-actions">
+              <button id="act-bulk-all" class="dock-btn" type="button">⚡ Trocar Tudo ({nome})</button>
+              <button id="act-health" class="dock-btn" type="button">🩺 Checar Saúde TG</button>
+              <button id="act-layout" class="dock-btn" type="button">⊞ Auto-Organizar</button>
+              <button id="act-flow-toggle" class="dock-btn active-toggle" type="button">〰 Pulsos de Sinal</button>
+            </div>
+          </div>
+
+          <div class="dock-tip">
+            <strong>Dica:</strong> arraste uma porta <span class="dot-inline"></span> para reconectar um perfil ou uma pasta inteira a outro destino.
+          </div>
+        </aside>
+
+        <!-- Infinite Interactive Viewport -->
+        <div id="canvas-viewport" class="canvas-viewport" tabindex="0">
+          <div id="canvas-grid" class="canvas-grid"></div>
+          <div id="canvas-world" class="canvas-world">
+            <svg id="cables-svg" class="cables-svg">
+              <defs>
+                <filter id="glow-cyan" x="-30%" y="-30%" width="160%" height="160%">
+                  <feGaussianBlur stdDeviation="3.5" result="blur"/>
+                  <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+                </filter>
+                <filter id="glow-amber" x="-30%" y="-30%" width="160%" height="160%">
+                  <feGaussianBlur stdDeviation="3" result="blur"/>
+                  <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+                </filter>
+                <linearGradient id="cable-profile-folder" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#a3e635" stop-opacity="0.75"/>
+                  <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.9"/>
+                </linearGradient>
+                <linearGradient id="cable-folder-dest" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.9"/>
+                  <stop offset="100%" stop-color="#22d3ee" stop-opacity="0.95"/>
+                </linearGradient>
+                <linearGradient id="cable-direct" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#a3e635" stop-opacity="0.85"/>
+                  <stop offset="100%" stop-color="#22d3ee" stop-opacity="0.95"/>
+                </linearGradient>
+              </defs>
+              <g id="cables-layer"></g>
+              <g id="pulses-layer"></g>
+              <path id="drag-cable" class="drag-cable" hidden></path>
+            </svg>
+            <div id="nodes-layer" class="nodes-layer"></div>
+          </div>
+
+          <!-- Top-right Telemetry Coordinates HUD -->
+          <div class="canvas-hud">
+            <span id="hud-coords">X 0000 · Y 0000</span>
+            <span class="hud-sep">|</span>
+            <span id="hud-cables">0 rotas</span>
+          </div>
+
+          <!-- Bottom-left Minimap & Zoom Bar -->
+          <div class="canvas-bottom-bar">
+            <div class="minimap-wrap" title="Clique ou arraste no minimapa para navegar">
+              <canvas id="minimap" width="168" height="104"></canvas>
+            </div>
+            <div class="zoom-controls">
+              <button id="zoom-out" type="button" title="Diminuir zoom">−</button>
+              <span id="zoom-readout">100%</span>
+              <button id="zoom-in" type="button" title="Aumentar zoom">＋</button>
+              <button id="zoom-fit" type="button" title="Enquadrar tudo (F)">Ajustar</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: POWER TABLE & BATCH -->
+      <section id="view-table" class="stage-view">
+        <div class="table-container">
+          <div class="table-toolbar">
+            <div class="table-search-wrap">
+              <input id="table-search" type="search" placeholder="Filtrar por @perfil, pasta ou destino…">
+              <select id="table-folder-filter">
+                <option value="all">Todas as pastas</option>
+              </select>
+              <select id="table-sort">
+                <option value="clicks7d">Ordenar: Cliques 7d ↓</option>
+                <option value="clicksToday">Ordenar: Cliques Hoje ↓</option>
+                <option value="clicks30d">Ordenar: Cliques 30d ↓</option>
+                <option value="name">Ordenar: Nome A–Z</option>
+              </select>
+            </div>
+            <div class="table-actions">
+              <button id="tbl-copy-all" class="btn-secondary" type="button">📋 Copiar links filtrados</button>
+              <button id="tbl-new-link" class="btn-primary" type="button">＋ Novo Link</button>
+            </div>
+          </div>
+
+          <div id="batch-bar" class="batch-bar" hidden>
+            <span id="batch-count">0 selecionados</span>
+            <div class="batch-controls">
+              <button id="batch-dest" class="btn-secondary" type="button">🎯 Trocar destino</button>
+              <button id="batch-move" class="btn-secondary" type="button">📁 Mover pasta</button>
+              <button id="batch-copy" class="btn-secondary" type="button">📋 Copiar URLs</button>
+              <button id="batch-delete" class="btn-danger" type="button">🗑 Remover</button>
+            </div>
+          </div>
+
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="col-check"><input id="tbl-check-all" type="checkbox"></th>
+                  <th>Perfil / Slug</th>
+                  <th>Pasta</th>
+                  <th>Destino Telegram</th>
+                  <th class="num">Hoje</th>
+                  <th class="num">7 dias</th>
+                  <th class="num">30 dias</th>
+                  <th class="col-act">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: TELEMETRY DASHBOARD -->
+      <section id="view-telemetry" class="stage-view">
+        <div class="telemetry-container">
+          <div class="tele-hero-grid" id="tele-kpis"></div>
+
+          <div class="tele-main-grid">
+            <div class="tele-card tele-chart-card">
+              <div class="tele-card-head">
+                <div>
+                  <h3>Velocidade de Cliques · Últimos 14 dias</h3>
+                  <p class="tele-sub">Horário de São Paulo · crawlers filtrados automaticamente</p>
+                </div>
+                <span class="tele-badge" id="chart-peak-badge">Pico: —</span>
+              </div>
+              <div id="daily-chart" class="daily-chart"></div>
+            </div>
+
+            <div class="tele-card">
+              <div class="tele-card-head">
+                <h3>Performance por Pasta</h3>
+                <span class="tele-sub">Hoje vs 7d</span>
+              </div>
+              <div id="folder-breakdown" class="folder-breakdown"></div>
+            </div>
+          </div>
+
+          <div class="tele-bottom-grid">
+            <div class="tele-card">
+              <div class="tele-card-head">
+                <h3>🏆 Ranking Top Perfis</h3>
+                <div class="mini-seg" id="rank-period-seg">
+                  <button data-rperiod="today" class="active" type="button">Hoje</button>
+                  <button data-rperiod="d7" type="button">7d</button>
+                  <button data-rperiod="d30" type="button">30d</button>
+                </div>
+              </div>
+              <div id="top-ranking" class="ranking-list"></div>
+            </div>
+
+            <div class="tele-card">
+              <div class="tele-card-head">
+                <h3>💤 Auditoria: Sem Cliques em 7 dias</h3>
+                <span class="tele-sub" id="zero-count-badge">0 links</span>
+              </div>
+              <div id="zero-list" class="zero-list"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT SLIDING INSPECTOR DRAWER -->
+      <aside id="inspector" class="inspector" aria-label="Inspetor do nó">
+        <div class="inspector-head">
+          <div>
+            <span id="insp-badge" class="insp-badge">PERFIL</span>
+            <h2 id="insp-title">Selecione um nó</h2>
+          </div>
+          <button id="insp-close" class="icon-btn" type="button" title="Fechar inspetor">✕</button>
+        </div>
+        <div id="insp-body" class="inspector-body"></div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- COMMAND PALETTE (Ctrl+K) -->
+  <div id="cmd-backdrop" class="modal-backdrop" hidden>
+    <div class="cmd-modal" role="dialog" aria-modal="true" aria-label="Paleta de comandos">
+      <div class="cmd-input-wrap">
+        <span class="cmd-icon">⌘</span>
+        <input id="cmd-input" type="text" placeholder="Buscar perfil, pasta, destino ou comando…" autocomplete="off">
+        <span class="kbd-hint">ESC</span>
+      </div>
+      <div id="cmd-results" class="cmd-results"></div>
+    </div>
+  </div>
+
+  <!-- GENERIC ACTION MODAL -->
+  <div id="modal-backdrop" class="modal-backdrop" hidden>
+    <div class="dialog-modal" role="dialog" aria-modal="true">
+      <div class="dialog-head">
+        <h3 id="modal-title">Ação</h3>
+        <button id="modal-close" class="icon-btn" type="button">✕</button>
+      </div>
+      <div id="modal-body" class="dialog-body"></div>
+    </div>
+  </div>
+
+  <!-- TOAST STACK -->
+  <div id="toasts" class="toast-stack" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

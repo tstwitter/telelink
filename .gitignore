@@ -5,3 +5,4 @@ _site/
 .env.*
 KIT-TEMPLATE/
 PROMPT-CENTRAL-LINKS.txt
+studio/.local-config.json

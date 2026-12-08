@@ -1,0 +1,17 @@
+{
+  "name": "Telelink Studio",
+  "short_name": "Telelink",
+  "description": "Canvas visual de workflow, roteamento em tempo real e telemetria para links do Telegram.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#090b0f",
+  "theme_color": "#090b0f",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

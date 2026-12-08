@@ -23,6 +23,7 @@ const TEMPLATE_TOKEN_RE = /\{(nome|bot)\}/gi;
 
 const RESERVED_PATHS = new Set([
   "",
+  "api",
   "go",
   "config",
   "webhook",
@@ -394,6 +395,196 @@ async function readCounts(env, range) {
     "SELECT bot, COUNT(*) AS clicks FROM click_events WHERE occurred_at >= ?1 AND occurred_at < ?2 GROUP BY bot ORDER BY clicks DESC"
   ).bind(range.start, range.end).all();
   return Object.fromEntries((result.results || []).map(row => [String(row.bot), Number(row.clicks)]));
+}
+
+async function readDailySeries(env, days = 14, now = Date.now()) {
+  const todayStart = saoPauloDayStart(now);
+  const start = todayStart - (days - 1) * DAY_MS;
+  const buckets = [];
+  for (let i = 0; i < days; i++) {
+    const dayStart = start + i * DAY_MS;
+    buckets.push({
+      date: formatSaoPauloDate(dayStart + 60_000).slice(0, 5),
+      dayStart,
+      clicks: 0
+    });
+  }
+  if (!env.DB) return buckets;
+  const result = await env.DB.prepare(
+    "SELECT CAST((occurred_at - ?1) / ?2 AS INTEGER) AS day_idx, COUNT(*) AS clicks " +
+      "FROM click_events WHERE occurred_at >= ?1 AND occurred_at < ?3 GROUP BY day_idx ORDER BY day_idx ASC"
+  ).bind(start, DAY_MS, now).all();
+  for (const row of result.results || []) {
+    const idx = Number(row.day_idx);
+    if (idx >= 0 && idx < buckets.length) {
+      buckets[idx].clicks = Number(row.clicks || 0);
+    }
+  }
+  return buckets;
+}
+
+function validateFullConfigPayload(payload) {
+  if (!payload || typeof payload !== "object") {
+    return { ok: false, error: "Payload inválido." };
+  }
+  if (!payload.destinos || typeof payload.destinos !== "object" || Array.isArray(payload.destinos)) {
+    return { ok: false, error: "Objeto 'destinos' é obrigatório." };
+  }
+  const destinos = {};
+  const seenLower = new Set();
+  for (const [rawKey, rawDest] of Object.entries(payload.destinos)) {
+    const key = String(rawKey).trim();
+    if (!isValidLinkName(key)) {
+      return { ok: false, error: `Nome de link inválido ou reservado: ${key}` };
+    }
+    const lower = key.toLowerCase();
+    if (seenLower.has(lower)) {
+      return { ok: false, error: `Link duplicado (maiúsculas/minúsculas): ${key}` };
+    }
+    seenLower.add(lower);
+    const expanded = expandDestination(rawDest, key);
+    if (!validDestination(expanded)) {
+      return { ok: false, error: `Destino inválido para '${key}'. Use https://t.me/...` };
+    }
+    destinos[key] = expanded;
+  }
+
+  const grupos = {};
+  const rawGrupos = payload.grupos && typeof payload.grupos === "object" && !Array.isArray(payload.grupos)
+    ? payload.grupos
+    : {};
+  const assigned = new Set();
+  for (const [rawFolder, rawMembers] of Object.entries(rawGrupos)) {
+    const folder = String(rawFolder).trim();
+    if (!isValidLinkName(folder)) {
+      return { ok: false, error: `Nome de pasta inválido ou reservado: ${folder}` };
+    }
+    if (!Array.isArray(rawMembers)) {
+      return { ok: false, error: `Lista inválida para pasta: ${folder}` };
+    }
+    const cleanMembers = [];
+    for (const m of rawMembers) {
+      const k = String(m).trim();
+      if (hasOwn(destinos, k) && !assigned.has(k)) {
+        cleanMembers.push(k);
+        assigned.add(k);
+      }
+    }
+    grupos[folder] = cleanMembers;
+  }
+
+  const rawMeta = payload.meta && typeof payload.meta === "object" ? payload.meta : {};
+  const folderTemplates = {};
+  if (rawMeta.folderTemplates && typeof rawMeta.folderTemplates === "object") {
+    for (const [folder, tpl] of Object.entries(rawMeta.folderTemplates)) {
+      if (hasOwn(grupos, folder) && typeof tpl === "string" && tpl.trim()) {
+        folderTemplates[folder] = tpl.trim();
+      }
+    }
+  }
+  const meta = {
+    globalTemplate: typeof rawMeta.globalTemplate === "string" && rawMeta.globalTemplate.trim()
+      ? rawMeta.globalTemplate.trim()
+      : null,
+    folderTemplates
+  };
+
+  return { ok: true, config: { destinos, grupos, meta } };
+}
+
+async function handleAdminApi(request, env, url) {
+  const apiHeaders = {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Authorization, Content-Type",
+    "Access-Control-Max-Age": "86400",
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Robots-Tag": "noindex, nofollow"
+  };
+
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: apiHeaders });
+  }
+
+  const requiredToken = String(env.ADMIN_API_TOKEN || env.STATS_TOKEN || "").trim();
+  const auth = request.headers.get("authorization") || "";
+  const provided = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+  if (!requiredToken || !timingSafeEqual(provided, requiredToken)) {
+    return new Response(JSON.stringify({ ok: false, error: "unauthorized" }), {
+      status: 401,
+      headers: apiHeaders
+    });
+  }
+
+  if (url.pathname === "/api/state" && request.method === "GET") {
+    const now = Date.now();
+    const [config, today, yesterday, d7, d30, dailySeries] = await Promise.all([
+      getConfig(env),
+      readCounts(env, rangeFor("hoje", now)),
+      readCounts(env, rangeFor("ontem", now)),
+      readCounts(env, rangeFor("7d", now)),
+      readCounts(env, rangeFor("30d", now)),
+      readDailySeries(env, 14, now)
+    ]);
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        config,
+        stats: { today, yesterday, d7, d30, dailySeries },
+        publicBaseUrl: PUBLIC_BASE_URL,
+        workerOrigin: url.origin,
+        timestamp: now
+      }),
+      { headers: apiHeaders }
+    );
+  }
+
+  if (url.pathname === "/api/state" && request.method === "PUT") {
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return new Response(JSON.stringify({ ok: false, error: "JSON inválido." }), {
+        status: 400,
+        headers: apiHeaders
+      });
+    }
+    const validated = validateFullConfigPayload(body);
+    if (!validated.ok) {
+      return new Response(JSON.stringify({ ok: false, error: validated.error }), {
+        status: 400,
+        headers: apiHeaders
+      });
+    }
+    await saveConfig(env, validated.config);
+    const count = Object.keys(validated.config.destinos).length;
+    if (body.notifyChannel !== false && env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHANNEL_ID) {
+      const summary = typeof body.summary === "string" && body.summary.trim()
+        ? `\n${escapeHtml(body.summary.trim())}`
+        : "";
+      await sendTelegram(
+        env,
+        env.TELEGRAM_CHANNEL_ID,
+        `🖥 <b>Telelink Studio</b> atualizou a central (${count} links ativos).${summary}`
+      ).catch(console.error);
+    }
+    return new Response(
+      JSON.stringify({ ok: true, count, config: validated.config }),
+      { headers: apiHeaders }
+    );
+  }
+
+  if (url.pathname === "/api/health" && request.method === "POST") {
+    const config = await getConfig(env);
+    const results = await checkDestinationsHealth(config);
+    return new Response(JSON.stringify({ ok: true, results }), { headers: apiHeaders });
+  }
+
+  return new Response(JSON.stringify({ ok: false, error: "not_found" }), {
+    status: 404,
+    headers: apiHeaders
+  });
 }
 
 function splitMessage(text, limit = 3600) {
@@ -1471,6 +1662,10 @@ export default {
       "X-Robots-Tag": "noindex, nofollow"
     };
 
+    if (url.pathname.startsWith("/api/")) {
+      return handleAdminApi(request, env, url);
+    }
+
     if (request.method === "OPTIONS") {
       return new Response(null, {
         status: 204,
@@ -1607,6 +1802,7 @@ export {
   formatDelta,
   splitMessage,
   timingSafeEqual,
+  validateFullConfigPayload,
   getConfig,
   saveConfig,
   handleCommand,
