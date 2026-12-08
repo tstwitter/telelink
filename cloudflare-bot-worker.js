@@ -64,11 +64,15 @@ const DEFAULT_GRUPOS = {
     "Feedcherry", "ts_profana", "noticiapink", "MidiasTS", "transpicybr",
     "latinatgfever", "Trannylatinas", "brdolllust", "latinastranny",
     "latinasTSx", "hottbrazilians", "brtgirlsecrets", "transyula",
-    "fofocasreservadas"
+    "fofocasreservadas", "trannybia"
   ],
   vazados: [
     "boletimvelvet", "midiasemfiltro", "portalsigiloso",
     "fofocareservada", "alertaprivado"
+  ],
+  Cuck: [
+    "papodecasados", "cucknewsbr", "bastidorescuck",
+    "cornosbrs", "radardoscorno"
   ]
 };
 
@@ -94,7 +98,8 @@ const DEFAULT_META = {
   globalTemplate: DEFAULT_TEMPLATE,
   folderTemplates: {
     Trans: DEFAULT_TEMPLATE,
-    vazados: DEFAULT_TEMPLATE
+    vazados: DEFAULT_TEMPLATE,
+    Cuck: DEFAULT_TEMPLATE
   }
 };
 

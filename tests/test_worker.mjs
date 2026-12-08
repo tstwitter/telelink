@@ -79,15 +79,16 @@ function mockCtx() {
   };
 }
 
-test("DEFAULT_DESTINOS contém os 30 links apontando para Islandclub_bot com start=<nome> e sem '-'", () => {
+test("DEFAULT_DESTINOS contém os 36 links apontando para Islandclub_bot com start=<nome> e sem '-'", () => {
   const keys = Object.keys(DEFAULT_DESTINOS);
-  assert.equal(keys.length, 30);
+  assert.equal(keys.length, 36);
   assert.equal(Object.prototype.hasOwnProperty.call(DEFAULT_DESTINOS, "-"), false);
   for (const key of keys) {
     assert.equal(DEFAULT_DESTINOS[key], `https://t.me/Islandclub_bot?start=${key}`);
   }
-  assert.equal(DEFAULT_GRUPOS.Trans.length, 19);
+  assert.equal(DEFAULT_GRUPOS.Trans.length, 20);
   assert.equal(DEFAULT_GRUPOS.vazados.length, 5);
+  assert.equal(DEFAULT_GRUPOS.Cuck.length, 5);
   assert.equal(DEFAULT_GRUPOS.vazados.includes("-"), false);
 });
 
@@ -487,7 +488,7 @@ test("API /api/state e /api/health exigem Bearer token, retornam métricas e sal
   assert.equal(getRes.status, 200);
   const state = await getRes.json();
   assert.equal(state.ok, true);
-  assert.equal(Object.keys(state.config.destinos).length, 30);
+  assert.equal(Object.keys(state.config.destinos).length, 36);
   assert.equal(state.stats.dailySeries.length, 14);
 
   // PUT com destino inválido -> 400

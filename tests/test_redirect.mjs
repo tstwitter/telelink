@@ -9,10 +9,10 @@ const { resolveDestination, buildFastRedirectUrl } = require("../redirect.js");
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 
-test("config.json está sincronizado com os 30 links apontando para Islandclub_bot?start=<nome>", () => {
+test("config.json está sincronizado com os 36 links apontando para Islandclub_bot?start=<nome>", () => {
   const config = JSON.parse(fs.readFileSync(path.join(ROOT, "config.json"), "utf8"));
   const keys = Object.keys(config.destinos);
-  assert.equal(keys.length, 30);
+  assert.equal(keys.length, 36);
   assert.equal(Object.prototype.hasOwnProperty.call(config.destinos, "-"), false);
   for (const key of keys) {
     assert.equal(

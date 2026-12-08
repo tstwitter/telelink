@@ -29,7 +29,13 @@
     "midiasemfiltro": "https://t.me/Islandclub_bot?start=midiasemfiltro",
     "portalsigiloso": "https://t.me/Islandclub_bot?start=portalsigiloso",
     "fofocareservada": "https://t.me/Islandclub_bot?start=fofocareservada",
-    "alertaprivado": "https://t.me/Islandclub_bot?start=alertaprivado"
+    "alertaprivado": "https://t.me/Islandclub_bot?start=alertaprivado",
+    "papodecasados": "https://t.me/Islandclub_bot?start=papodecasados",
+    "cucknewsbr": "https://t.me/Islandclub_bot?start=cucknewsbr",
+    "bastidorescuck": "https://t.me/Islandclub_bot?start=bastidorescuck",
+    "cornosbrs": "https://t.me/Islandclub_bot?start=cornosbrs",
+    "radardoscorno": "https://t.me/Islandclub_bot?start=radardoscorno",
+    "trannybia": "https://t.me/Islandclub_bot?start=trannybia"
   },
   "grupos": {
     "Trans": [
@@ -51,7 +57,8 @@
       "hottbrazilians",
       "brtgirlsecrets",
       "transyula",
-      "fofocasreservadas"
+      "fofocasreservadas",
+      "trannybia"
     ],
     "vazados": [
       "boletimvelvet",
@@ -59,6 +66,13 @@
       "portalsigiloso",
       "fofocareservada",
       "alertaprivado"
+    ],
+    "Cuck": [
+      "papodecasados",
+      "cucknewsbr",
+      "bastidorescuck",
+      "cornosbrs",
+      "radardoscorno"
     ]
   },
   "metricasUrl": "https://telelink-metrics.sablovisck.workers.dev/event",
