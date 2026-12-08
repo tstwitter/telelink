@@ -15,20 +15,10 @@ permissions:
   id-token: write
 
 jobs:
-  central:
+  build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 12
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    env:
-      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-      TELEGRAM_ADMIN_ID: ${{ secrets.TELEGRAM_ADMIN_ID }}
-      TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
-      METRICS_API_URL: ${{ secrets.METRICS_API_URL }}
-      METRICS_API_TOKEN: ${{ secrets.METRICS_API_TOKEN }}
-      PUBLIC_BASE_URL: https://tstwitter.github.io/telelink/
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,15 +37,35 @@ jobs:
       - name: Configurar Pages
         uses: actions/configure-pages@v5
       - name: Enviar página
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: _site
+          include-hidden-files: true
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_ADMIN_ID: ${{ secrets.TELEGRAM_ADMIN_ID }}
+      TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
+      PUBLIC_BASE_URL: https://tstwitter.github.io/telelink/
+    steps:
       - name: Publicar página
         id: deployment
         uses: actions/deploy-pages@v5
+      - uses: actions/checkout@v4
+        if: always() && env.TELEGRAM_BOT_TOKEN != '' && env.TELEGRAM_CHANNEL_ID != ''
+        with:
+          ref: main
       - name: Confirmar publicação e avisar canal
         if: steps.deployment.outcome == 'success' && env.TELEGRAM_BOT_TOKEN != '' && env.TELEGRAM_CHANNEL_ID != ''
         run: python scripts/telegram_bot.py complete
       - name: Avisar falha
-        if: failure()
+        if: failure() && env.TELEGRAM_BOT_TOKEN != '' && env.TELEGRAM_CHANNEL_ID != ''
         run: python scripts/telegram_bot.py failure
