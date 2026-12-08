@@ -33,8 +33,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-      - name: Testar o controle
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Testar bot legado (Python)
         run: python -m unittest discover -s tests -v
+      - name: Testar Worker, redirect e métricas (Node)
+        run: node --test tests/test_worker.mjs tests/test_redirect.mjs cloudflare-metrics/test/worker.test.js
       - name: Preparar somente os arquivos públicos
         run: |
           mkdir -p _site

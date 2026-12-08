@@ -1,64 +1,59 @@
-# Ativar o controle pelo Telegram
+# Controle pelo Telegram (Worker Instantâneo v2)
 
-Os arquivos da integração ficam no repositório local `telelink`. O bot só entra em funcionamento depois de enviar esses arquivos, cadastrar os Secrets e mudar a publicação para GitHub Actions.
+O bot roda diretamente no Cloudflare Worker (`cloudflare-bot-worker.js`), com respostas imediatas e alterações em tempo real no KV (`DESTINOS_KV`).
 
-## 1. Enviar a atualização
+## Bindings e variáveis no Cloudflare Worker
 
-No GitHub Desktop, selecione **telelink**, salve as alterações se necessário e clique em **Push origin**.
+- **KV Namespace:** `DESTINOS_KV`
+- **D1 Database:** `DB` (`telelink-metrics`)
+- **Secrets obrigatórios:**
+  - `TELEGRAM_BOT_TOKEN`
+  - `TELEGRAM_ADMIN_ID` (seu ID numérico pessoal — somente chat privado é aceito)
+- **Secrets opcionais recomendados:**
+  - `TELEGRAM_CHANNEL_ID` (canal para avisos de alteração, relatório diário e alertas de destino offline)
+  - `WEBHOOK_SECRET` (opcional: se não definir, `/ativarseguranca` gera um token criptográfico automaticamente a partir do bot token)
+  - `STATS_TOKEN` (opcional: libera consulta autenticada em `GET /config` via `Authorization: Bearer`)
 
-## 2. Configurar os Secrets
+## Ativação rápida após colar o novo Worker
 
-Abra https://github.com/tstwitter/telelink/settings/secrets/actions e use **New repository secret** para cada item:
-
-| Nome | Valor |
-| --- | --- |
-| `TELEGRAM_BOT_TOKEN` | Token do @managerseo3_bot fornecido pelo BotFather |
-| `TELEGRAM_ADMIN_ID` | ID numérico da sua conta administradora, informado na conversa |
-| `TELEGRAM_CHANNEL_ID` | ID numérico do canal de avisos, informado na conversa |
-
-Não salve o token em arquivos do repositório. O bot deve ser administrador do canal com permissão de publicar. O serviço de SEO anterior deve estar desconectado deste bot: só esta integração deve consumir suas mensagens.
-
-## 3. Mudar a publicação
-
-Em https://github.com/tstwitter/telelink/settings/pages, altere **Source** para **GitHub Actions**. Isso permite publicar as alterações feitas pelo próprio bot. A publicação antiga por branch não é suficiente para commits feitos com o token automático do GitHub.
-
-Em Settings → Actions → General, verifique se Actions está permitido. A automação declara permissão para gravar no próprio repositório e publicar o Pages; regras que proíbam essas permissões ou exijam revisão de cada commit podem impedir os comandos.
-
-## 4. Testar
-
-Abra https://github.com/tstwitter/telelink/actions e escolha **Central de links → Run workflow → main → Run workflow**. Depois envie `/start` ou `/listar` no privado do bot. Você pode executar a automação manualmente novamente para processar sem esperar a consulta agendada.
-
-Confirme que a execução terminou verde, que a resposta chegou no privado e que a publicação foi avisada no canal. Teste o link https://tstwitter.github.io/telelink/?bot=hubTS .
-
-## Comandos
+Depois de colar `cloudflare-bot-worker.js` e clicar em **Deploy** no painel da Cloudflare, envie no privado do bot:
 
 ```text
-/start
-/listar
-/pastas
-/pasta Trans
-/link hubTS
-/criar nome https://t.me/SeuBot
-/criarpasta Trans nome https://t.me/SeuBot
-/destino hubTS https://t.me/NovoDestino
-/destinopasta Trans https://t.me/NovoDestino
-/trafego Trans hoje
-/trafego sinfuldolls 7d
-/ranking Trans 7d
+/destinotodos https://t.me/Islandclub_bot?start={nome}
+/remover -
+/ativarseguranca
+/saude
 ```
 
-Os endereços são exemplos: substitua pelo destino real. `/criar` não sobrescreve nomes existentes; `/destino` exige um nome já cadastrado. `/pasta` mostra somente os links daquele grupo e `/destinopasta` troca todos eles de uma vez. Somente mensagens privadas vindas do ID administrador são aceitas. Os nomes diferenciam maiúsculas de minúsculas.
+1. `/destinotodos` atualiza todos os links salvos no KV usando o nome de cada perfil em `start=...`.
+2. `/remover -` limpa a entrada solta `"-"` antiga da pasta `vazados`.
+3. `/ativarseguranca` registra o `secret_token` no webhook do Telegram e trava o endpoint `/webhook` contra requisições forjadas.
+4. `/saude` confirma ao vivo se todos os bots/canais de destino estão online no Telegram.
 
-Os comandos de tráfego exigem os Secrets `METRICS_API_URL` e `METRICS_API_TOKEN`. Consulte `cloudflare-metrics/CONFIGURAR.txt`. O relatório diário é enviado pelo Cloudflare Worker aproximadamente às 23h55 de São Paulo.
+## Comandos disponíveis
 
-## Funcionamento e limites
+### Métricas e monitoramento
+- `/resumo` — painel geral (hoje vs ontem com %, 7d, 30d, por pasta, top 5 e links zerados em 7d)
+- `/ranking todos hoje` — ranking geral (`hoje`, `ontem`, `7d` ou `30d`)
+- `/ranking Trans 7d` — ranking de uma pasta
+- `/trafego sinfuldolls 7d` — acessos de um link específico
+- `/saude` — verifica ao vivo se os bots/convites estão online
+- `/relatorioagora` — dispara o relatório diário completo no canal
 
-- Há uma consulta programada a cada cinco minutos; o GitHub pode atrasar ou descartar execuções em períodos de carga. Não é resposta instantânea.
-- O bot confirma a gravação antes da publicação; espere o aviso de publicação concluída no canal. Se falhar, consulte Actions. Publicações pendentes são tentadas nas próximas execuções.
-- A programação pode ser desativada pelo GitHub após 60 dias sem atividade no repositório. Reative em Actions quando necessário. O Telegram mantém mensagens pendentes por até 24 horas; comandos muito antigos podem expirar.
-- O estado guarda apenas o cursor dos comandos e se há publicação pendente, sem tokens, texto das mensagens ou IDs pessoais. Apenas os quatro arquivos do site são enviados ao Pages.
-- Não há aviso a cada consulta sem alteração. Publicações concluídas e falhas geram aviso. Falhas ao enviar uma resposta privada são registradas na execução; a resposta não é reenviada automaticamente para evitar repetir alterações.
-- Detecção de bots removidos ainda não está implementada. O destino atual hubTS é um convite, não um @ de bot; ele exige outra forma de verificação. Este recurso gerencia os links e avisa sobre publicações e falhas da automação.
-- Após o bot mudar arquivos, use **Fetch/Pull origin** no GitHub Desktop antes de fazer alterações locais.
-
-Referências: https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule e https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site
+### Gerenciamento de links
+- `/pastas` — lista pastas com botões interativos
+- `/pasta Trans` — abre uma pasta mostrando links, destinos e botões de ranking
+- `/listar` — resumo completo de soltos e pastas
+- `/ver nome` — detalhes do link (fixo, curto direto, destino, pasta e cliques)
+- `/link nome` — copia link fixo e link curto direto
+- `/criar nome URL` — cria link solto (aceita `{nome}`)
+- `/criarpasta Trans nome [URL]` — cria na pasta (se omitir a URL, herda automaticamente o padrão da pasta!)
+- `/criarlote Trans URL nome1 nome2 ...` — cria vários links de uma vez
+- `/destino nome URL` — altera o destino de um link (aceita `{nome}`)
+- `/destinopasta Trans URL` — altera toda uma pasta (aceita `{nome}`)
+- `/destinotodos URL` — altera todos os links cadastrados (aceita `{nome}`)
+- `/mover nome PASTA` — move o link para outra pasta (ou `sempasta`)
+- `/renomear antigo novo` — renomeia o link e atualiza `?start=antigo` automaticamente
+- `/remover nome` — exclui permanentemente o link (KV + pasta)
+- `/exportar` — gera backup JSON completo para sincronizar com `config.json`
+- `/ativarseguranca` — ativa `secret_token` no webhook do Telegram

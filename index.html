@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,21 +7,123 @@
   <meta name="referrer" content="no-referrer">
   <link rel="preconnect" href="https://telelink-bot.ghostlab.cfd" crossorigin>
   <link rel="dns-prefetch" href="//telelink-bot.ghostlab.cfd">
-  <title>Redirecionando</title>
+  <link rel="preconnect" href="https://t.me" crossorigin>
+  <link rel="dns-prefetch" href="//t.me">
+  <script>
+    (function () {
+      "use strict";
+      var r = /^[A-Za-z0-9_-]{1,64}$/;
+      var p = new URLSearchParams(window.location.search);
+      var k = (p.get("bot") || "").trim();
+      var s = (p.get("src") || "").trim();
+      if (r.test(k)) {
+        var u = "https://telelink-bot.ghostlab.cfd/go?bot=" + encodeURIComponent(k) +
+          (r.test(s) ? "&src=" + encodeURIComponent(s) : "");
+        window.__tl = { key: k, url: u };
+        window.location.replace(u);
+      }
+    }());
+  </script>
+  <title>Telegram</title>
   <style>
-    *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#050505}body{min-height:100svh;display:grid;place-items:center;color:#ff1f2d;font:12px/1.4 system-ui,sans-serif}main{display:none;text-align:center}main.visivel{display:block}.pulso{width:18px;height:18px;margin:0 auto 12px;border:2px solid #3d0005;border-top-color:#ff1f2d;border-radius:50%;animation:giro .55s linear infinite}@keyframes giro{to{transform:rotate(360deg)}}h1{font-size:11px;letter-spacing:.2em;margin:0 0 12px;text-transform:uppercase}p{margin:0 0 12px;color:#9b555a}a,button{font:inherit}#continuar,button{display:inline-block;padding:8px 12px;border:1px solid #ff1f2d;border-radius:4px;background:transparent;color:#ff1f2d;text-decoration:none;cursor:pointer}[hidden]{display:none!important}.nota{font-size:10px;color:#5e3437;margin-top:8px}
+    :root{--bg:#fff;--fg:#1c232b;--muted:#6b7785;--btn:#2aabee;--btn-hover:#229ed9;--btn-fg:#fff;--sec-bg:rgba(0,0,0,.04);--sec-border:rgba(0,0,0,.1)}
+    @media (prefers-color-scheme:dark){:root{--bg:#17212b;--fg:#f5f7fa;--muted:#8b9bb0;--sec-bg:rgba(255,255,255,.06);--sec-border:rgba(255,255,255,.12)}}
+    *{box-sizing:border-box}
+    html,body{margin:0;min-height:100%;background:var(--bg);color:var(--fg)}
+    body{min-height:100svh;display:grid;place-items:center;padding:24px;font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+    main{width:100%;max-width:280px;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s ease}
+    main.show{opacity:1;pointer-events:auto}
+    .icon{width:52px;height:52px;margin:0 auto 18px;border-radius:50%;background:var(--btn);display:grid;place-items:center;box-shadow:0 6px 20px rgba(42,171,238,.25)}
+    .icon svg{width:26px;height:26px;fill:#fff;transform:translateX(-1px)}
+    .msg{margin:0 0 18px;font-size:14px;color:var(--muted)}
+    .actions{display:grid;gap:10px}
+    a,button{font:inherit;font-size:15px;font-weight:600;min-height:46px;padding:11px 20px;border-radius:12px;text-decoration:none;cursor:pointer;display:grid;place-items:center;border:0;transition:background-color .15s ease,transform .12s ease}
+    #go{background:var(--btn);color:var(--btn-fg)}
+    #go:hover{background:var(--btn-hover)}
+    #go:active,#alt:active,#retry:active{transform:scale(.98)}
+    #alt{background:transparent;color:var(--muted);font-size:12px;font-weight:500;min-height:32px;padding:4px 8px}
+    #retry{background:var(--sec-bg);color:var(--fg);border:1px solid var(--sec-border);font-size:13px;font-weight:500;min-height:40px}
+    [hidden]{display:none!important}
   </style>
+  <noscript><style>main{opacity:1;pointer-events:auto}.icon,#go,#alt,#retry{display:none}</style></noscript>
 </head>
 <body>
-  <main>
-    <div class="pulso" aria-hidden="true"></div>
-    <h1 id="titulo">Redirecionando</h1>
-    <p id="status" role="status" aria-live="polite">Acesso rápido</p>
-    <a id="continuar" hidden rel="noreferrer">Abrir Telegram</a>
-    <button id="tentar" hidden type="button">Tentar novamente</button>
-    <p class="nota" id="nota" hidden>Redirecionamento seguro.</p>
-    <noscript><p>Ative o JavaScript para continuar.</p></noscript>
+  <main id="panel">
+    <div class="icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.3 3.64 12c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.18 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42z"/></svg>
+    </div>
+    <p class="msg" id="msg" hidden></p>
+    <div class="actions">
+      <a id="go" hidden rel="noreferrer noopener">Open in Telegram</a>
+      <a id="alt" hidden rel="noreferrer noopener">Direct link</a>
+      <button id="retry" hidden type="button">Try again</button>
+    </div>
+    <noscript><p class="msg">Enable JavaScript to continue.</p></noscript>
   </main>
-  <script src="redirect.js"></script>
+  <script>
+    (function () {
+      "use strict";
+      var pt = /^pt/i.test(navigator.language || "");
+      var panel = document.getElementById("panel");
+      var msg = document.getElementById("msg");
+      var go = document.getElementById("go");
+      var alt = document.getElementById("alt");
+      var retry = document.getElementById("retry");
+      var tl = window.__tl;
+
+      go.textContent = pt ? "Abrir no Telegram" : "Open in Telegram";
+      alt.textContent = pt ? "Link direto" : "Direct link";
+      retry.textContent = pt ? "Tentar novamente" : "Try again";
+      retry.addEventListener("click", function () { window.location.reload(); });
+
+      function validTg(str) {
+        try {
+          var s = String(str || "").trim();
+          if (s.indexOf("https://t.me/") !== 0) return false;
+          var u = new URL(s);
+          return u.protocol === "https:" && u.hostname === "t.me" && !u.port && !u.username && !u.password && u.pathname.length > 1;
+        } catch (e) { return false; }
+      }
+
+      if (!tl) {
+        msg.textContent = pt ? "Link indisponível." : "Link unavailable.";
+        msg.hidden = false;
+        retry.hidden = false;
+        panel.classList.add("show");
+        return;
+      }
+
+      go.href = tl.url;
+
+      // Só exibe o botão se o navegador segurar o redirecionamento (> 2.2s)
+      setTimeout(function () {
+        go.hidden = false;
+        panel.classList.add("show");
+      }, 2200);
+
+      // Backup silencioso via config.json apenas se o visitante continuar preso (> 4.5s)
+      setTimeout(function () {
+        fetch("./config.json", { cache: "no-store" })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (cfg) {
+            if (!cfg || !cfg.destinos) return;
+            var d = cfg.destinos;
+            var target = Object.prototype.hasOwnProperty.call(d, tl.key) ? d[tl.key] : null;
+            if (!target) {
+              var lower = tl.key.toLowerCase();
+              var keys = Object.keys(d);
+              for (var i = 0; i < keys.length; i++) {
+                if (keys[i].toLowerCase() === lower) { target = d[keys[i]]; break; }
+              }
+            }
+            if (validTg(target)) {
+              alt.href = target.trim();
+              alt.hidden = false;
+            }
+          })
+          .catch(function () {});
+      }, 4500);
+    }());
+  </script>
 </body>
 </html>

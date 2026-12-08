@@ -1,41 +1,35 @@
-# Central de links
+# Central de Links (Telelink v2)
 
-Edite config.json com os destinos reais, por exemplo:
+Redirecionador instantâneo de links do Telegram para perfis do X/Twitter, controlado pelo Telegram via Cloudflare Worker + KV + D1, com página ultra-rápida e fallback automático no GitHub Pages.
 
-```json
-{
-  "destinos": {
-    "loiras": "https://t.me/PrimeiroBot",
-    "morenas": "https://t.me/SegundoBot"
-  },
-  "enviarOrigemAoBot": false
-}
+## Como funciona
+
+- **Link fixo (GitHub Pages):** `https://tstwitter.github.io/telelink/?bot=NOME`
+  - Redireciona imediatamente para o Cloudflare Worker (`https://telelink-bot.ghostlab.cfd/go?bot=NOME`) sem carregamento extra de scripts.
+  - Se o Worker estiver indisponível, carrega `config.json` automaticamente e oferece um botão de link direto reserva.
+- **Link curto direto (sem hop):** `https://telelink-bot.ghostlab.cfd/NOME`
+  - Redirecionamento HTTP 302 em um único salto direto para `https://t.me/...` (funciona até sem JavaScript).
+- **Métricas reais:** acessos são gravados no D1 em segundo plano (`ctx.waitUntil`) sem atrasar o visitante, filtrando crawlers (`Twitterbot`, `TelegramBot`, `HEAD`, `prefetch`) para não inflar os números.
+- **Templates dinâmicos (`{nome}`):** comandos de troca em lote e criação substituem `{nome}` automaticamente pelo nome de cada perfil (ex.: `https://t.me/Islandclub_bot?start={nome}`).
+
+## Arquivos principais
+
+- `cloudflare-bot-worker.js` — Worker único (pronto para colar na Cloudflare) com redirecionamento, bot Telegram, métricas D1, relatório diário e health-check de destinos.
+- `index.html` — página de redirecionamento instantâneo no `<head>` (quase invisível) com visual limpo estilo Telegram e fallback para `config.json`.
+- `config.json` — cópia pública de reserva com todos os destinos sincronizados.
+- `redirect.js` — módulo testável de resolução/validação de destinos.
+- `cloudflare-metrics/` — Worker auxiliar de métricas D1.
+- `tests/` — testes automatizados (Node.js e Python), executados no GitHub Actions a cada push.
+
+## Atualizar o Worker na Cloudflare
+
+1. Abra o painel da Cloudflare → **Workers & Pages** → seu Worker (`telelink-bot`) → **Edit code**.
+2. Cole todo o conteúdo de `cloudflare-bot-worker.js` e clique em **Deploy**.
+3. No privado do bot no Telegram, envie os comandos de atualização necessários (veja `ATIVAR-BOT.md`).
+
+## Testes locais
+
+```powershell
+node --test tests/test_worker.mjs tests/test_redirect.mjs cloudflare-metrics/test/worker.test.js
+python -m unittest discover -s tests -v
 ```
-
-Use https://tstwitter.github.io/telelink/?bot=hubTS. Para trocar o bot, altere somente o endereço correspondente ao nome. Para adicionar outro, acrescente uma entrada. Nomes aceitam letras maiúsculas ou minúsculas sem acentos, números, hífen e sublinhado, até 64 caracteres.
-
-O destino hubTS está cadastrado. Os nomes diferenciam maiúsculas de minúsculas. Nomes desconhecidos não redirecionam. Nunca coloque tokens ou senhas neste arquivo público.
-
-## Publicar
-
-Envie index.html, redirect.js, config.json e .nojekyll para a raiz do repositório. Em Settings → Pages, escolha GitHub Actions e siga ATIVAR-BOT.md para configurar o controle pelo Telegram. Aguarde a publicação e teste o endereço mostrado com ?bot=loiras (ou um nome cadastrado).
-
-Mudanças passam a valer após publicação e propagação dos caches. A configuração é consultada a cada visita com cache desabilitado. Mantenha usuário e nome do repositório para preservar o endereço.
-
-## Redirecionamento e origens
-
-O redirecionamento é automático após carregar a configuração. O botão é uma alternativa caso o navegador bloqueie a navegação. JavaScript é necessário. Em falhas, não usa destinos antigos. Aceita somente HTTPS no domínio exato t.me, incluindo convites e parâmetros existentes.
-
-Use ?bot=loiras&src=twitter01. Esta versão não conta nem armazena cliques. Opcionalmente, enviarOrigemAoBot: true transforma src em start para destinos cujo nome termine em bot, sem substituir start existente. O bot precisa registrar o comando para medir origens. Convites e canais não recebem start.
-
-## Controle pelo Telegram e alertas
-
-Controle por comandos implementado via GitHub Actions; consulte ATIVAR-BOT.md para ativar os Secrets e a publicação. Apenas o administrador autorizado pode criar e trocar destinos. Alertas de publicação e falhas estão incluídos. Detecção de bots removidos ainda não está implementada. Nunca exponha tokens no repositório ou na página.
-
-Os destinos podem ser organizados em `grupos` no `config.json`. Use `/pastas` para ver os grupos, `/pasta Trans` para abrir um grupo, `/criarpasta Trans nome URL` para adicionar um link nele e `/destinopasta Trans URL` para trocar todos os destinos desse grupo de uma vez. A organização só afeta o painel do bot; os endereços públicos continuam usando `?bot=nome`.
-
-## Verificação
-
-Após publicar, teste cada nome, uma origem src e uma troca de destino, incluindo o navegador interno do X. Um nome desconhecido deve mostrar indisponibilidade.
-
-Referências: https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site e https://core.telegram.org/bots/features#deep-linking
